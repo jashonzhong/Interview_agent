@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: interview-mcp
+  main:
+    banner-mode: off
+  mvc:
+    async:
+      request-timeout: 3600000
+
+  ai:
+    openai:
+      api-key: ${DEEPSEEK_API_KEY:sk-mcp-local-placeholder}
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-chat
+          temperature: 0.3
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password:
+
+app:
+  embedding:
+    api-key: ollama
+    base-url:  http://localhost:11434
+    model: bge-m3
+
+  pgvector:
+    url: jdbc:postgresql://localhost:5432/interview_copilot
+    username: ic
+    password: ic123
+    table-name: vector_store
+    dimensions: 1024
+    initialize-schema: true
+    index-type: HNSW
+    distance-type: COSINE_DISTANCE
+
+interview:
+  rag:
+    top-k: 5
+    similarity-threshold: 0.55
+    max-memory-turns: 10
+    memory-ttl: 30m
+    hybrid:
+      enabled: true
+      recall-top-k: 20
+      final-top-k: 10
+      rrf-k: 60
+  agent:
+    max-rounds: 3
+    follow-up-enabled: true
+    max-follow-up-per-question: 2
+    retrieval-top-k: 3
+    session-ttl: 2h
+
+  mcp:
+    sse:
+      path: /mcp/sse
+      message-path: /mcp/message
+      timeout-ms: 0
+      hearthbeat-interval-ms: 15000
+

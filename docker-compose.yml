@@ -1,0 +1,173 @@
+# 一键启动全部中间件 + Spring Boot 业务服务：
+#   cp .env.example .env && 编辑填入 DEEPSEEK_API_KEY
+#   docker compose up -d --build
+# 停止：docker compose down（加 -v 连同数据卷清理）
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ic-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: interview_copilot
+      MYSQL_USER: ${MYSQL_USER:-ic}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ic123}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ic-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: interview_copilot
+      POSTGRES_USER: ${PG_USER:-ic}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-ic123}
+      TZ: Asia/Shanghai
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d interview_copilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.0-alpine
+    container_name: ic-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: ic-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-ic}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-ic123}
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  # 本地 Embedding 模型服务（OpenAI 兼容接口，对外暴露 11434）
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ic-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+
+  # 一次性任务：等待 Ollama 就绪后拉取 bge-m3 模型，成功退出后再启动应用
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: ic-ollama-pull
+    environment:
+      OLLAMA_HOST: "http://ollama:11434"
+    entrypoint: ["/bin/sh", "-c", "ollama pull bge-m3"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: interview-copilot:latest
+    container_name: ic-app
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?请先在 .env 或环境变量中设置 DEEPSEEK_API_KEY}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+
+      # MySQL（容器内部走服务名接入）
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/interview_copilot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-ic}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-ic123}
+
+      # Redis
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+
+      # RabbitMQ
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-ic}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-ic123}
+
+      # PostgreSQL / PGVector
+      APP_PGVECTOR_URL: "jdbc:postgresql://postgres:5432/interview_copilot"
+      APP_PGVECTOR_USERNAME: ${PG_USER:-ic}
+      APP_PGVECTOR_PASSWORD: ${PG_PASSWORD:-ic123}
+
+      # 容器内访问 Ollama 服务
+      APP_EMBEDDING_BASE_URL: "http://ollama:11434"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  pg_data:
+  redis_data:
+  ollama_data:

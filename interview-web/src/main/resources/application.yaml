@@ -1,0 +1,118 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: interview-copilot
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
+  # ======== MySQL：业务主库（用户、面试记录、题目、评分） ========
+  datasource:
+    url: jdbc:mysql://localhost:3306/interview_copilot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ic
+    password: ic123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  # SSE 流式输出：默认 30s 会被容器掐断，慢模型答长题必踩
+  mvc:
+    async:
+      request-timeout: 300000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # ======== Chat 模型：DeepSeek 走 OpenAI 兼容接口 ========
+  # 注意：spring.ai.openai.* 只用于 Chat；Embedding 由 interview-rag 的 RagConfig 手动建 bean
+  ai:
+    openai:
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-chat
+          temperature: 0.3
+
+  # ======== Redis：会话记忆 + 缓存 ========
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password:
+
+  # ======== RabbitMQ：文档异步切片 Embedding ========
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ic
+    password: ic123
+    publisher-confirm-type: correlated # 确保消息投递到 exchange 和 queue
+    listener:
+      simple:
+        prefetch: 1 # 每次只消费一个消息
+        acknowledge-mode: auto
+        retry:
+          enabled: true # 开启重试
+          max-attempts: 3 # 最大重试次数
+          initial-interval: 2s # 初始重试间隔（毫秒）
+          multiplier: 2 # 重试间隔的乘数
+
+# ======== Embedding 模型：本地Ollama 兼容模式（RagConfig 读取） ========
+app:
+  embedding:
+    api-key: ollama
+    base-url: ${APP_EMBEDDING_BASE_URL:http://localhost:11434}
+    model: bge-m3
+
+  # ======== PostgreSQL + PGVector：向量库（interview-dao 读取） ========
+  # 与 MySQL 是两套数据源：MySQL 归 JPA，PG 只存向量
+  pgvector:
+    url: jdbc:postgresql://localhost:5432/interview_copilot
+    username: ic
+    password: ic123
+    table-name: vector_store
+    dimensions: 1024        # 必须与 bge-small-zh-v1.5输出维度一致
+    initialize-schema: true   # 首次启动自动建表 + 建索引
+    index-type: HNSW
+    distance-type: COSINE_DISTANCE
+
+# ======== 接口文档：Knife4j UI /doc.html，数据源 /v3/api-docs ========
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+# ======== 业务自定义配置 ========
+interview:
+  rag:
+    chunk-size: 500           # 每块 token 数
+    chunk-overlap: 50         # 重叠 token 数
+    top-k: 5                  # 召回条数
+    similarity-threshold: 0.55 # 向量召回最低余弦相似度，低于该值的片段直接丢弃
+    max-memory-turns: 10
+    memory-ttl: 30m
+    hybrid:
+      enabled: true
+      recall-top-k: 20
+      final-top-k: 10
+      rrf-k: 60
+    load-demo-on-startup: true # 上传跑通后，可以是false是否加载 demo 数据
+    splitter: markdown
+    max-section-chars: 500
+  agent:
+    max-rounds: 3             # 每次面试题目数
+    follow-up-enabled: true
+    max-follow-up-per-question: 2
+    retrieval-top-k: 3
+    session-ttl: 2h

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.interview</groupId>
+        <artifactId>interview-copilot</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>interview-web</artifactId>
+    <name>interview-web</name>
+    <description>启动模块：Controller、SSE、application.yaml。唯一可执行模块</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- 参数校验：jakarta.validation 注解 + Hibernate Validator 实现 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- 接口文档 UI：只引 knife4j 的静态资源包（doc.html）。
+             不引 knife4j-...-starter，因为它内置的 Knife4jOpenApiCustomizer
+             调用了 springdoc 2.3 的 getGroupConfigs()，与 2.8.x 二进制不兼容。
+             数据源由 springdoc 2.8.17 提供。 -->
+        <dependency>
+            <groupId>com.github.xiaoymin</groupId>
+            <artifactId>knife4j-openapi3-ui</artifactId>
+            <version>${knife4j.version}</version>
+        </dependency>
+
+        <!-- OpenAPI 3 文档生成与原生 Swagger UI（/swagger-ui.html） -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- A 层：W2 的 /api/ask 直接走 RagService；接入 B 层后由 agent 统一编排 -->
+        <dependency>
+            <groupId>com.interview</groupId>
+            <artifactId>interview-rag</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.interview</groupId>
+            <artifactId>interview-agent</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.interview</groupId>
+            <artifactId>interview-mcp</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

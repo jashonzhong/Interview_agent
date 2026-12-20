@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.interview</groupId>
+        <artifactId>interview-copilot</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>interview-agent</artifactId>
+    <name>interview-agent</name>
+    <description>B 层：Multi-Agent 编排（出题/追问/评分/总结）。依赖 model + rag</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.interview</groupId>
+            <artifactId>interview-model</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.interview</groupId>
+            <artifactId>interview-rag</artifactId>
+        </dependency>
+        <!--面试流程状态机-->
+        <dependency>
+            <groupId>org.springframework.statemachine</groupId>
+            <artifactId>spring-statemachine-starter</artifactId>
+            <version>${spring-statemachine.version}</version>
+        </dependency>
+    </dependencies>
+</project>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.interview</groupId>
+        <artifactId>interview-copilot</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>interview-rag</artifactId>
+    <name>interview-rag</name>
+    <description>A 层：文档解析、切片、Embedding、检索。依赖 dao（取 VectorStore）+ OpenAI 兼容 Chat 模型</description>
+
+    <dependencies>
+        <!-- 向量库由 dao 层提供 -->
+        <dependency>
+            <groupId>com.interview</groupId>
+            <artifactId>interview-dao</artifactId>
+        </dependency>
+
+        <!-- ChatModel / ChatClient.Builder 自动配置（DeepSeek 走 OpenAI 兼容接口） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+
+        <!-- RabbitMQ：文档异步提取-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
+        <!-- 仅编译期使用 @Schema 描述返回结构，运行期由 web 模块的 springdoc 提供 -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations-jakarta</artifactId>
+            <version>${swagger-annotations.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+    </dependencies>
+</project>
